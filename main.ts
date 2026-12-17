@@ -6,7 +6,7 @@
 // the concrete beats that make the reveal land as a real chat moment
 // rather than a slogan.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const LINE =
@@ -24,7 +24,34 @@ function outputDir(): string {
   }
 }
 
+// The gate: UTF-8 text of 1 to 280 characters, not only white space,
+// and the task's own cap of 25 words. Fail loudly rather than ship a
+// line the scorer would refuse.
+function checkGate(line: string): void {
+  const chars = [...line].length;
+  const words = line.trim().split(/\s+/).filter(Boolean).length;
+  if (chars < 1 || chars > 280) {
+    throw new Error(`entry must be 1-280 characters, got ${chars}`);
+  }
+  if (line.trim().length === 0) {
+    throw new Error("entry must not be only white space");
+  }
+  if (words > 25) {
+    throw new Error(`entry must be 25 words or fewer, got ${words}`);
+  }
+}
+
+checkGate(LINE);
+
 const dir = outputDir();
 mkdirSync(dir, { recursive: true });
-writeFileSync(join(dir, "entry.txt"), LINE, "utf8");
+const target = join(dir, "entry.txt");
+writeFileSync(target, LINE, "utf8");
+
+// Read back and require an exact match, so a truncated or re-encoded
+// write is caught here instead of at the gate.
+const written = readFileSync(target, "utf8");
+if (written !== LINE) {
+  throw new Error("entry.txt does not match the intended line");
+}
 console.log(LINE);
